@@ -1,0 +1,22 @@
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+mat-card {
+  padding-bottom: 8px;
+}
+.chart-card {
+  margin-bottom: 16px;
+}
+.big {
+  font-size: 2rem;
+  margin: 12px 0 0;
+}
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+.error {
+  color: var(--mat-sys-error);
+}

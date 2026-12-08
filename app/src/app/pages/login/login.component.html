@@ -1,0 +1,39 @@
+<main class="wrap">
+  <mat-card class="card">
+    <mat-card-header>
+      <mat-card-title>Energy Tariff</mat-card-title>
+      <mat-card-subtitle>Austrian day-ahead electricity prices</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <button mat-flat-button class="demo" type="button" data-test="demo" [disabled]="busy()" (click)="demo()">
+        Try demo
+      </button>
+      <p class="or">or sign in with your account</p>
+      <form [formGroup]="form" (ngSubmit)="login()">
+        <mat-form-field appearance="outline">
+          <mat-label>Email</mat-label>
+          <input matInput type="email" formControlName="email" autocomplete="email" />
+          @if (form.controls.email.touched && form.controls.email.invalid) {
+            <mat-error>Enter a valid email</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Password</mat-label>
+          <input matInput type="password" formControlName="password" autocomplete="current-password" />
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <mat-error>At least 8 characters</mat-error>
+          }
+        </mat-form-field>
+        @if (error()) {
+          <p class="error" role="alert" data-test="error">{{ error() }}</p>
+        }
+        <div class="actions">
+          <button mat-stroked-button type="button" data-test="register" [disabled]="busy()" (click)="register()">
+            Register
+          </button>
+          <button mat-flat-button type="submit" data-test="login" [disabled]="busy()">Log in</button>
+        </div>
+      </form>
+    </mat-card-content>
+  </mat-card>
+</main>

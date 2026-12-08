@@ -1,0 +1,32 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+.bar {
+  flex: none;
+}
+.spacer {
+  flex: 1;
+}
+.user {
+  margin-right: 12px;
+  font-size: 0.9rem;
+}
+.container {
+  flex: 1;
+}
+.nav {
+  width: 200px;
+}
+.content {
+  padding: 16px;
+}
+@media (max-width: 600px) {
+  .nav {
+    width: 140px;
+  }
+  .user {
+    display: none;
+  }
+}

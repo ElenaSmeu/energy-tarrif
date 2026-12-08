@@ -1,0 +1,58 @@
+export type AlertDirection = 'BELOW' | 'ABOVE';
+export interface PricePointDto {
+  startsAt: string;
+  valueCtKwh: number;
+} // ISO UTC
+export interface PriceStatsDto {
+  day: string;
+  avg: number;
+  min: number;
+  max: number;
+} // day 'YYYY-MM-DD' Vienna
+export interface AuthUserDto {
+  id: string;
+  email: string;
+  isDemo: boolean;
+}
+export interface AuthResponseDto {
+  accessToken: string;
+  user: AuthUserDto;
+}
+export interface AlertDto {
+  id: string;
+  name: string;
+  direction: AlertDirection;
+  thresholdCt: number;
+  active: boolean;
+  createdAt: string;
+}
+export interface AlertEventDto {
+  id: string;
+  alertId: string;
+  alertName: string;
+  slotStartsAt: string;
+  valueCtKwh: number;
+  triggeredAt: string;
+}
+export interface ApplianceDto {
+  id: string;
+  name: string;
+  durationMin: number;
+  powerKw: number;
+  earliestStart: string; // 'HH:mm'
+  latestEnd: string; // 'HH:mm'
+}
+export interface RecommendationDto {
+  startsAt: string;
+  endsAt: string;
+  avgCtKwh: number;
+  estimatedCostCt: number;
+}
+export interface IngestionRunDto {
+  id: string;
+  startedAt: string;
+  finishedAt: string | null;
+  status: 'RUNNING' | 'SUCCESS' | 'FAILED';
+  rowsUpserted: number;
+  error: string | null;
+}

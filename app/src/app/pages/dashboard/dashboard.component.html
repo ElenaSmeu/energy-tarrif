@@ -1,0 +1,57 @@
+<h1>Dashboard</h1>
+@if (!loaded()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+<div class="cards">
+  <mat-card>
+    <mat-card-header><mat-card-title>Current price</mat-card-title></mat-card-header>
+    <mat-card-content>
+      <p class="big" data-test="current">{{ current() ? current()!.valueCtKwh : '—' }}</p>
+      <p class="muted">ct/kWh incl. VAT</p>
+    </mat-card-content>
+  </mat-card>
+  <mat-card>
+    <mat-card-header><mat-card-title>Cheapest 3 hours left today</mat-card-title></mat-card-header>
+    <mat-card-content>
+      @if (window(); as w) {
+        <p class="big" data-test="window">{{ formatTime(w.startsAt) }} – {{ formatTime(w.endsAt) }}</p>
+        <p class="muted">avg {{ w.avgCtKwh.toFixed(2) }} ct/kWh incl. VAT</p>
+      } @else {
+        <p class="big" data-test="window">—</p>
+        <p class="muted">Not enough slots left today</p>
+      }
+    </mat-card-content>
+  </mat-card>
+</div>
+
+<mat-card class="chart-card">
+  <mat-card-header><mat-card-title>Prices today and tomorrow (Europe/Vienna, ct/kWh incl. VAT)</mat-card-title></mat-card-header>
+  <mat-card-content>
+    @if (points().length) {
+      <app-price-chart [points]="points()" [highlight]="window() ?? undefined" />
+    } @else if (loaded() && !error()) {
+      <p class="muted">No prices available yet.</p>
+    }
+  </mat-card-content>
+</mat-card>
+
+<mat-card>
+  <mat-card-header><mat-card-title>Latest alert events</mat-card-title></mat-card-header>
+  <mat-card-content>
+    @if (events().length) {
+      <mat-list>
+        @for (e of events(); track e.id) {
+          <mat-list-item>
+            <span matListItemTitle>{{ e.alertName }}: {{ e.valueCtKwh }} ct/kWh incl. VAT</span>
+            <span matListItemLine>slot {{ formatDateTime(e.slotStartsAt) }}</span>
+          </mat-list-item>
+        }
+      </mat-list>
+    } @else {
+      <p class="muted">No alert events yet.</p>
+    }
+  </mat-card-content>
+</mat-card>

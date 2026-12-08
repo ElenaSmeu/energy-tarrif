@@ -1,0 +1,91 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AlertDirection {
+  BELOW
+  ABOVE
+}
+
+enum RunStatus {
+  RUNNING
+  SUCCESS
+  FAILED
+}
+
+model PricePoint {
+  id          String   @id @default(cuid())
+  tariff      String
+  startsAt    DateTime @db.Timestamptz(3)
+  intervalMin Int
+  valueCtKwh  Decimal  @db.Decimal(8, 3)
+  fetchedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([tariff, startsAt])
+}
+
+model IngestionRun {
+  id           String    @id @default(cuid())
+  startedAt    DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt   DateTime? @db.Timestamptz(3)
+  status       RunStatus
+  rowsUpserted Int       @default(0)
+  error        String?
+}
+
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  passwordHash String
+  isDemo       Boolean     @default(false)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  alerts       Alert[]
+  appliances   Appliance[]
+}
+
+model Alert {
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  direction   AlertDirection
+  thresholdCt Decimal        @db.Decimal(8, 3)
+  active      Boolean        @default(true)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  events      AlertEvent[]
+
+  @@index([userId])
+}
+
+model AlertEvent {
+  id           String   @id @default(cuid())
+  alertId      String
+  alert        Alert    @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  slotStartsAt DateTime @db.Timestamptz(3)
+  valueCtKwh   Decimal  @db.Decimal(8, 3)
+  triggeredAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([alertId, slotStartsAt])
+}
+
+model Appliance {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  durationMin   Int
+  powerKw       Decimal  @db.Decimal(6, 3)
+  // local time-of-day 'HH:mm' (Europe/Vienna); window may cross midnight
+  earliestStart String
+  latestEnd     String
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+}

@@ -1,0 +1,22 @@
+{
+  "name": "energy-tarrif",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "app"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test:e2e": "npm run test:e2e --workspaces --if-present"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "bcrypt@6.0.0": true,
+    "esbuild@0.28.2": true,
+    "prisma@7.10.1": true,
+    "@embedded-postgres/linux-x64@17.12.0-beta.19": true
+  }
+}

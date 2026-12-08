@@ -1,0 +1,22 @@
+<mat-toolbar color="primary" class="bar">
+  <span>Energy Tariff</span>
+  <span class="spacer"></span>
+  @if (auth.user(); as u) {
+    <span class="user">{{ u.isDemo ? 'Demo user' : u.email }}</span>
+  }
+  <button mat-button type="button" (click)="logout()">Log out</button>
+</mat-toolbar>
+<mat-sidenav-container class="container">
+  <mat-sidenav mode="side" opened class="nav">
+    <mat-nav-list>
+      @for (l of links; track l.path) {
+        <a mat-list-item [routerLink]="l.path" routerLinkActive="active" #rla="routerLinkActive" [activated]="rla.isActive">
+          {{ l.label }}
+        </a>
+      }
+    </mat-nav-list>
+  </mat-sidenav>
+  <mat-sidenav-content class="content">
+    <router-outlet />
+  </mat-sidenav-content>
+</mat-sidenav-container>
