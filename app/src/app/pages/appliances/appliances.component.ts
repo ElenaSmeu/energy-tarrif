@@ -4,16 +4,32 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
-import type { ApplianceDto, PricePointDto, RecommendationDto } from '@energy/shared-types';
+import type {
+  ApplianceDto,
+  ApplianceProgramDto,
+  FeaturesDto,
+  ManualImportResultDto,
+  PricePointDto,
+  ProgramCostDto,
+  RecommendationDto,
+} from '@energy/shared-types';
 import { ApiService, ApplianceInput } from '../../core/api.service';
+import { catchError, forkJoin, of } from 'rxjs';
 import { formatTime, viennaDateKey, viennaDayStart } from '../../core/vienna-time';
 import { PriceChartComponent } from '../../shared/price-chart/price-chart.component';
 import { ApplianceDialogComponent } from './appliance-dialog.component';
+import { ManualImportDialogComponent, ManualImportDialogData } from './manual-import-dialog.component';
+import { ProgramsTableComponent } from './programs-table.component';
 
 export type Day = 'today' | 'tomorrow';
 interface RecState {
   rec?: RecommendationDto;
   error?: string;
+}
+interface ManualState {
+  programs: ApplianceProgramDto[];
+  costs: ProgramCostDto[];
+  documentId: string | null;
 }
 
 const GENERIC_ERROR = 'Could not load the recommendation.';
@@ -29,12 +45,24 @@ function recError(e: unknown): string {
 
 @Component({
   selector: 'app-appliances',
-  imports: [MatButtonModule, MatButtonToggleModule, MatCardModule, PriceChartComponent],
+  imports: [MatButtonModule, MatButtonToggleModule, MatCardModule, PriceChartComponent, ProgramsTableComponent],
   template: `
     <div class="head">
       <h1>Appliances</h1>
-      <button mat-flat-button type="button" (click)="openDialog()" data-test="new">New appliance</button>
+      <span class="actions">
+        @if (features()?.aiAllowed) {
+          <button mat-stroked-button type="button" (click)="openImport()" data-test="import">Import from manual</button>
+        }
+        <button mat-flat-button type="button" (click)="openDialog()" data-test="new">New appliance</button>
+      </span>
     </div>
+    @if (notes().length) {
+      <ul class="notes" data-test="import-notes">
+        @for (n of notes(); track $index) {
+          <li>{{ n }}</li>
+        }
+      </ul>
+    }
     <mat-button-toggle-group [value]="day()" (change)="setDay($event.value)" aria-label="Day" hideSingleSelectionIndicator>
       <mat-button-toggle value="today">Today</mat-button-toggle>
       <mat-button-toggle value="tomorrow">Tomorrow</mat-button-toggle>
@@ -68,9 +96,28 @@ function recError(e: unknown): string {
           } @else {
             <p>Loading recommendation...</p>
           }
+          @if (a.hasManual) {
+            @let m = manual()[a.id];
+            @if (m) {
+              <app-programs-table
+                [appliance]="a"
+                [programs]="m.programs"
+                [costs]="m.costs"
+                [documentId]="m.documentId"
+                [standbyW]="standby()[a.id] ?? null"
+                [readonly]="!features()?.aiAllowed"
+                (changed)="loadAppliances()"
+              />
+            }
+          }
         </mat-card-content>
         <mat-card-actions>
           <button mat-button type="button" (click)="openDialog(a)">Edit</button>
+          @if (features()?.aiAllowed) {
+            <button mat-button type="button" (click)="openImport(a)" data-test="attach">
+              {{ a.hasManual ? 'Replace manual' : 'Attach manual' }}
+            </button>
+          }
           <button mat-button type="button" (click)="remove(a)">Delete</button>
         </mat-card-actions>
       </mat-card>
@@ -83,6 +130,13 @@ function recError(e: unknown): string {
       display: flex;
       align-items: center;
       justify-content: space-between;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+    .notes {
+      color: var(--mat-sys-on-surface-variant);
     }
     .date {
       margin-left: 12px;
@@ -106,8 +160,14 @@ export class AppliancesComponent {
   readonly results = signal<Record<string, RecState>>({});
   readonly points = signal<PricePointDto[]>([]);
   readonly error = signal<string | null>(null);
+  readonly features = signal<FeaturesDto | null>(null);
+  readonly manual = signal<Record<string, ManualState>>({});
+  /** Standby power is reported by the import only (not stored); kept for this session. */
+  readonly standby = signal<Record<string, number | null>>({});
+  readonly notes = signal<string[]>([]);
 
   constructor() {
+    this.api.features().subscribe({ next: (f) => this.features.set(f), error: () => undefined });
     this.loadAppliances();
   }
 
@@ -120,7 +180,7 @@ export class AppliancesComponent {
     this.loadRecommendations();
   }
 
-  private loadAppliances(): void {
+  loadAppliances(): void {
     this.api.appliances().subscribe({
       next: (l) => {
         this.appliances.set(l);
@@ -143,6 +203,7 @@ export class AppliancesComponent {
       },
       error: () => undefined,
     });
+    this.loadManuals(date);
     for (const a of this.appliances()) {
       const put = (s: RecState) => {
         if (this.dateKey() === date) this.results.update((r) => ({ ...r, [a.id]: s }));
@@ -152,6 +213,41 @@ export class AppliancesComponent {
         error: (e) => put({ error: recError(e) }),
       });
     }
+  }
+
+  private loadManuals(date: string): void {
+    for (const a of this.appliances().filter((x) => x.hasManual)) {
+      forkJoin({
+        programs: this.api.programs(a.id),
+        costs: this.api.programCosts(a.id, date).pipe(catchError(() => of([] as ProgramCostDto[]))),
+        docs: this.api.manuals(a.id),
+      }).subscribe({
+        next: ({ programs, costs, docs }) => {
+          if (this.dateKey() !== date) return;
+          const ready = docs.find((d) => d.status === 'READY') ?? null;
+          this.manual.update((m) => ({ ...m, [a.id]: { programs, costs, documentId: ready?.id ?? null } }));
+        },
+        error: () => this.error.set(`Could not load the programs for ${a.name}.`),
+      });
+    }
+  }
+
+  openImport(existing?: ApplianceDto): void {
+    const f = this.features();
+    if (!f) return;
+    this.dialog
+      .open<ManualImportDialogComponent, ManualImportDialogData, ManualImportResultDto>(ManualImportDialogComponent, {
+        data: { uploadMode: f.uploadMode, applianceId: existing?.id },
+        disableClose: true,
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        if (!result) return;
+        this.error.set(null);
+        this.standby.update((s) => ({ ...s, [result.appliance.id]: result.standbyW }));
+        this.notes.set(result.notes);
+        this.loadAppliances();
+      });
   }
 
   openDialog(existing?: ApplianceDto): void {
