@@ -8,6 +8,7 @@ import { AppliancesModule } from './appliances/appliances.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { HealthController } from './health.controller.js';
 import { IngestionModule } from './ingestion/ingestion.module.js';
+import { ManualsModule } from './manuals/manuals.module.js';
 import { PricesModule } from './prices/prices.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
@@ -22,6 +23,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     PricesModule,
     AlertsModule,
     AppliancesModule,
+    ManualsModule,
   ],
   controllers: [HealthController],
 })
