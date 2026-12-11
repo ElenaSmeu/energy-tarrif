@@ -28,15 +28,27 @@ export interface TestApp {
   setNow: (d: Date) => void;
 }
 
-export async function createTestApp(now: Date): Promise<TestApp> {
+/** A provider to replace in the test module (e.g. EMBEDDER → FakeEmbedder). */
+export interface ProviderOverride {
+  provide: unknown;
+  useValue: unknown;
+}
+
+export async function createTestApp(
+  now: Date,
+  overrides: ProviderOverride[] = [],
+): Promise<TestApp> {
   let current = now;
   const fetchPrices = vi.fn();
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  let builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(SmartEnergyClient)
     .useValue({ fetchPrices })
     .overrideProvider(CLOCK)
-    .useValue(() => current)
-    .compile();
+    .useValue(() => current);
+  for (const o of overrides) {
+    builder = builder.overrideProvider(o.provide).useValue(o.useValue);
+  }
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication();
   configureApp(app);
   await app.init();

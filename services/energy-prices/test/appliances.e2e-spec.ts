@@ -69,7 +69,13 @@ describe('appliances (e2e)', () => {
 
   it('CRUD', async () => {
     const created = await create(a);
-    expect(created).toEqual({ id: created.id, ...body() });
+    expect(created).toEqual({
+      id: created.id,
+      ...body(),
+      selectedProgramId: null,
+      cyclesPerWeek: 3,
+      hasManual: false,
+    });
     const auth = { Authorization: bearer(a) };
     expect((await http().get('/api/appliances').set(auth)).body).toEqual([
       created,

@@ -3,11 +3,14 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { ApplianceDto, RecommendationDto } from '@energy/shared-types';
 import { DateTime } from 'luxon';
 import { CLOCK, type Clock } from '../common/clock.js';
+import { FILE_STORE, type FileStore } from '../manuals/ports.js';
+import { FreshnessService } from '../ingestion/freshness.service.js';
 import { PricesService } from '../prices/prices.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { findCheapestWindow } from './cheapest-window.js';
@@ -25,15 +28,24 @@ interface ApplianceRow {
   powerKw: { toNumber(): number };
   earliestStart: string;
   latestEnd: string;
+  selectedProgramId: string | null;
+  cyclesPerWeek: number;
+  _count?: { documents: number };
 }
 
-const toDto = (a: ApplianceRow): ApplianceDto => ({
+/** Include for appliance queries so `toDto` can report `hasManual`. */
+export const WITH_DOC_COUNT = { _count: { select: { documents: true } } };
+
+export const toDto = (a: ApplianceRow): ApplianceDto => ({
   id: a.id,
   name: a.name,
   durationMin: a.durationMin,
   powerKw: a.powerKw.toNumber(),
   earliestStart: a.earliestStart,
   latestEnd: a.latestEnd,
+  selectedProgramId: a.selectedProgramId,
+  cyclesPerWeek: a.cyclesPerWeek,
+  hasManual: (a._count?.documents ?? 0) > 0,
 });
 
 function assertFits(d: number, s: string, e: string): void {
@@ -50,12 +62,17 @@ export class AppliancesService {
     private readonly prisma: PrismaService,
     private readonly prices: PricesService,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly freshness: FreshnessService,
+    @Inject(FILE_STORE) private readonly files: FileStore,
   ) {}
+
+  private readonly logger = new Logger(AppliancesService.name);
 
   async list(userId: string): Promise<ApplianceDto[]> {
     const rows = await this.prisma.appliance.findMany({
       where: { userId },
       orderBy: { createdAt: 'asc' },
+      include: WITH_DOC_COUNT,
     });
     return rows.map(toDto);
   }
@@ -63,6 +80,7 @@ export class AppliancesService {
   private async find(userId: string, id: string): Promise<ApplianceRow> {
     const row = await this.prisma.appliance.findFirst({
       where: { id, userId },
+      include: WITH_DOC_COUNT,
     });
     if (!row) throw new NotFoundException('Appliance not found');
     return row;
@@ -83,6 +101,7 @@ export class AppliancesService {
         earliestStart: dto.earliestStart,
         latestEnd: dto.latestEnd,
       },
+      include: WITH_DOC_COUNT,
     });
     return toDto(row);
   }
@@ -106,16 +125,28 @@ export class AppliancesService {
         powerKw: dto.powerKw,
         earliestStart: dto.earliestStart,
         latestEnd: dto.latestEnd,
+        cyclesPerWeek: dto.cyclesPerWeek,
       },
+      include: WITH_DOC_COUNT,
     });
     return toDto(row);
   }
 
   async remove(userId: string, id: string): Promise<void> {
+    const docs = await this.prisma.manualDocument.findMany({
+      where: { applianceId: id, appliance: { userId } },
+      select: { fileKey: true },
+    });
     const { count } = await this.prisma.appliance.deleteMany({
       where: { id, userId },
     });
     if (count === 0) throw new NotFoundException('Appliance not found');
+    // Best effort: a failed file delete must not fail the request.
+    for (const d of docs) {
+      await this.files.delete(d.fileKey).catch((err: unknown) => {
+        this.logger.warn(`Could not delete manual file: ${String(err)}`);
+      });
+    }
   }
 
   async recommend(
@@ -124,6 +155,7 @@ export class AppliancesService {
     date?: string,
   ): Promise<RecommendationDto> {
     const a = await this.find(userId, id);
+    await this.freshness.ensureFresh();
     const day =
       date ??
       DateTime.fromJSDate(this.clock(), { zone: TZ }).toFormat('yyyy-MM-dd');

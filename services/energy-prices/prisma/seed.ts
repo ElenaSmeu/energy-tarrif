@@ -2,7 +2,9 @@ import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import bcrypt from 'bcrypt';
+import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { seedDemoManual } from './demo/dw-450.js';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -63,6 +65,13 @@ async function main() {
     if (!existing)
       await prisma.appliance.create({ data: { userId: user.id, ...a } });
   }
+
+  await seedDemoManual(prisma, user.id, {
+    filesDir:
+      process.env.LOCAL_FILES_DIR ||
+      fileURLToPath(new URL('../.files', import.meta.url)),
+    blobToken: process.env.BLOB_READ_WRITE_TOKEN || undefined,
+  });
 
   if (existingUser) {
     console.log(`Demo user ${email} already exists; password unchanged`);

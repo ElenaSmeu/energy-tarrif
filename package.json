@@ -10,7 +10,8 @@
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "test:e2e": "npm run test:e2e --workspaces --if-present"
+    "test:e2e": "npm run test:e2e --workspaces --if-present",
+    "vercel-build": "npm run db:migrate -w services/energy-prices && npm run db:seed -w services/energy-prices && npm run build -w services/energy-prices && npm run build -w app"
   },
   "allowScripts": {
     "@prisma/engines@7.10.1": true,

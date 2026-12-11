@@ -14,6 +14,22 @@ enum AlertDirection {
   ABOVE
 }
 
+enum DocumentStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum ProgramOrigin {
+  EXTRACTED
+  USER
+}
+
+enum AiUsageKind {
+  IMPORT
+  CHAT
+}
+
 enum RunStatus {
   RUNNING
   SUCCESS
@@ -48,6 +64,7 @@ model User {
   createdAt    DateTime    @default(now()) @db.Timestamptz(3)
   alerts       Alert[]
   appliances   Appliance[]
+  aiUsage      AiUsage[]
 }
 
 model Alert {
@@ -76,16 +93,77 @@ model AlertEvent {
 }
 
 model Appliance {
-  id            String   @id @default(cuid())
-  userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name          String
-  durationMin   Int
-  powerKw       Decimal  @db.Decimal(6, 3)
+  id                String             @id @default(cuid())
+  userId            String
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name              String
+  durationMin       Int
+  powerKw           Decimal            @db.Decimal(6, 3)
   // local time-of-day 'HH:mm' (Europe/Vienna); window may cross midnight
-  earliestStart String
-  latestEnd     String
-  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  earliestStart     String
+  latestEnd         String
+  selectedProgramId String?
+  cyclesPerWeek     Int                @default(3)
+  createdAt         DateTime           @default(now()) @db.Timestamptz(3)
+  documents         ManualDocument[]
+  programs          ApplianceProgram[]
 
   @@index([userId])
+}
+
+model ManualDocument {
+  id             String         @id @default(cuid())
+  applianceId    String
+  appliance      Appliance      @relation(fields: [applianceId], references: [id], onDelete: Cascade)
+  userId         String
+  filename       String
+  fileKey        String
+  pageCount      Int
+  embeddingModel String?
+  status         DocumentStatus
+  error          String?
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  chunks         ManualChunk[]
+
+  @@index([applianceId])
+}
+
+model ManualChunk {
+  id         String         @id @default(cuid())
+  documentId String
+  document   ManualDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  page       Int
+  index      Int
+  text       String
+  embedding  Float[]        @db.Real
+
+  @@index([documentId])
+}
+
+model ApplianceProgram {
+  id          String        @id @default(cuid())
+  applianceId String
+  appliance   Appliance     @relation(fields: [applianceId], references: [id], onDelete: Cascade)
+  name        String
+  energyKwh   Decimal?      @db.Decimal(6, 3)
+  durationMin Int?
+  sourcePages Int[]
+  quote       String        @default("")
+  origin      ProgramOrigin
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([applianceId])
+}
+
+model AiUsage {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind         AiUsageKind
+  inputTokens  Int         @default(0)
+  outputTokens Int         @default(0)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, kind, createdAt])
+  @@index([createdAt])
 }
