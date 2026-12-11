@@ -2,19 +2,14 @@ import { fileURLToPath } from 'node:url';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
+import Anthropic from '@anthropic-ai/sdk';
 import { VoyageAIClient } from 'voyageai';
+import { AnthropicLlmClient } from './anthropic.llm.js';
 import { AiAccessService } from './ai-access.service.js';
 import { BlobFileStore } from './file-store.blob.js';
 import { LocalFileStore } from './file-store.local.js';
 import { FeaturesController } from './features.controller.js';
-import {
-  AiUnavailableError,
-  EMBEDDER,
-  FILE_STORE,
-  LLM_CLIENT,
-  type FileStore,
-  type LlmClient,
-} from './ports.js';
+import { EMBEDDER, FILE_STORE, LLM_CLIENT, type FileStore } from './ports.js';
 import { DEFAULT_VOYAGE_MODEL, VoyageEmbedder } from './voyage.embedder.js';
 
 /** services/energy-prices/.files, from both src/manuals and dist/manuals. */
@@ -22,13 +17,6 @@ const DEFAULT_FILES_DIR = fileURLToPath(
   new URL('../../.files', import.meta.url),
 );
 export const FILE_TOKEN_TTL = '10m';
-
-const unavailableLlm: LlmClient = {
-  extract: () => Promise.reject(new AiUnavailableError('LLM not configured')),
-  async *chat() {
-    yield { type: 'error', message: 'LLM not configured' };
-  },
-};
 
 @Module({
   imports: [
@@ -69,8 +57,16 @@ const unavailableLlm: LlmClient = {
           config.get<string>('VOYAGE_MODEL') || DEFAULT_VOYAGE_MODEL,
         ),
     },
-    // Replaced by AnthropicLlmClient in Task 7.
-    { provide: LLM_CLIENT, useValue: unavailableLlm },
+    {
+      provide: LLM_CLIENT,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        new AnthropicLlmClient(
+          new Anthropic({
+            apiKey: config.get<string>('ANTHROPIC_API_KEY') ?? '',
+          }),
+        ),
+    },
   ],
   exports: [AiAccessService, FILE_STORE, EMBEDDER, LLM_CLIENT],
 })
