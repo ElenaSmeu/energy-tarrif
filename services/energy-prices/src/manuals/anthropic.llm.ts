@@ -180,6 +180,21 @@ export function toHttpError(err: unknown): unknown {
   return err;
 }
 
+/** Per-appliance context (after the cached system prompt). */
+export function chatContext(
+  input: Pick<ChatTurnInput, 'applianceName' | 'programs'>,
+): string {
+  const programs = input.programs.length
+    ? input.programs
+        .map(
+          (p) =>
+            `- ${JSON.stringify(p.name)} (programId ${p.id}${p.complete ? '' : ', energy or duration unknown'})`,
+        )
+        .join('\n')
+    : '- none extracted yet';
+  return `The appliance is ${JSON.stringify(input.applianceName)}. Its programs:\n${programs}`;
+}
+
 export class AnthropicLlmClient implements LlmClient {
   constructor(private readonly client: Anthropic) {}
 
@@ -242,7 +257,7 @@ export class AnthropicLlmClient implements LlmClient {
             text: CHAT_SYSTEM,
             cache_control: { type: 'ephemeral' },
           },
-          { type: 'text', text: `The appliance is "${input.applianceName}".` },
+          { type: 'text', text: chatContext(input) },
         ],
         tools: TOOLS,
         // Last round: no more tool calls, the model must answer.

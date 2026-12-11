@@ -9,6 +9,8 @@ import { AiAccessService } from './ai-access.service.js';
 import { BlobFileStore } from './file-store.blob.js';
 import { LocalFileStore } from './file-store.local.js';
 import { CanImportGuard } from './ai-access.guard.js';
+import { ChatController } from './chat.controller.js';
+import { ChatService } from './chat.service.js';
 import { FeaturesController } from './features.controller.js';
 import { ManualImportService } from './manual-import.service.js';
 import { ManualsController } from './manuals.controller.js';
@@ -37,13 +39,19 @@ export const FILE_TOKEN_TTL = '10m';
       }),
     }),
   ],
-  controllers: [FeaturesController, ManualsController, ProgramsController],
+  controllers: [
+    FeaturesController,
+    ManualsController,
+    ProgramsController,
+    ChatController,
+  ],
   providers: [
     AiAccessService,
     CanImportGuard,
     RetrievalService,
     ManualImportService,
     ProgramsService,
+    ChatService,
     {
       provide: FILE_STORE,
       inject: [ConfigService, JwtService],

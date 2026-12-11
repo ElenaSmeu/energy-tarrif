@@ -82,6 +82,8 @@ export interface ChatTurnInput {
   history: ChatMessageDto[];
   tools: ChatTools;
   applianceName: string;
+  /** This appliance's programs, so the model can pass a programId to estimate_cost. */
+  programs: { id: string; name: string; complete: boolean }[];
 }
 
 export interface LlmClient {
