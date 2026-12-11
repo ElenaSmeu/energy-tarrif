@@ -1,6 +1,7 @@
 import { ApiTags } from '@nestjs/swagger';
 import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
 import type { PricePointDto, PriceStatsDto } from '@energy/shared-types';
+import { FreshnessService } from '../ingestion/freshness.service.js';
 import { Public } from '../auth/public.decorator.js';
 import { PriceRangeQuery } from './dto/price-range.query.js';
 import { PricesService } from './prices.service.js';
@@ -20,7 +21,10 @@ function assertRange(q: PriceRangeQuery, maxDays: number): void {
 @ApiTags('prices')
 @Controller('prices')
 export class PricesController {
-  constructor(private readonly prices: PricesService) {}
+  constructor(
+    private readonly prices: PricesService,
+    private readonly freshness: FreshnessService,
+  ) {}
 
   @Get()
   range(@Query() q: PriceRangeQuery): Promise<PricePointDto[]> {
@@ -30,7 +34,8 @@ export class PricesController {
 
   // Declared before any `:param` routes; literal paths only.
   @Get('today')
-  today(): Promise<PricePointDto[]> {
+  async today(): Promise<PricePointDto[]> {
+    await this.freshness.ensureFresh();
     return this.prices.today();
   }
 

@@ -8,6 +8,7 @@ import {
 import type { ApplianceDto, RecommendationDto } from '@energy/shared-types';
 import { DateTime } from 'luxon';
 import { CLOCK, type Clock } from '../common/clock.js';
+import { FreshnessService } from '../ingestion/freshness.service.js';
 import { PricesService } from '../prices/prices.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { findCheapestWindow } from './cheapest-window.js';
@@ -50,6 +51,7 @@ export class AppliancesService {
     private readonly prisma: PrismaService,
     private readonly prices: PricesService,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly freshness: FreshnessService,
   ) {}
 
   async list(userId: string): Promise<ApplianceDto[]> {
@@ -124,6 +126,7 @@ export class AppliancesService {
     date?: string,
   ): Promise<RecommendationDto> {
     const a = await this.find(userId, id);
+    await this.freshness.ensureFresh();
     const day =
       date ??
       DateTime.fromJSDate(this.clock(), { zone: TZ }).toFormat('yyyy-MM-dd');
