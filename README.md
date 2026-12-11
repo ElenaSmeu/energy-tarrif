@@ -39,7 +39,7 @@ npm run start -w services/energy-prices       # terminal 2 (npm -w runs in that 
 npm start -w app                              # terminal 3: Angular on :4200, proxies /api to :3000
 ```
 
-Environment (see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN` (default `1d`), `SMARTENERGY_URL`, `INGEST_ON_START` (set `false` to skip the startup fetch), `PORT` (default 3000), optional `DEMO_PASSWORD`.
+Environment (see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN` (default `1d`), `SMARTENERGY_URL`, `INGEST_ON_START` (set `false` to skip the startup fetch), `PORT` (default 3000), optional `DEMO_PASSWORD`. Vercel-only: `DIRECT_DATABASE_URL`, `CRON_SECRET`, `LAZY_INGEST` (see [Deploy to Vercel](#deploy-to-vercel)).
 
 ## Architecture
 
@@ -77,6 +77,28 @@ Prefix `/api`. Everything except health, prices and auth login/register/demo req
 | `GET /appliances/:id/recommendation?date=YYYY-MM-DD` | Cheapest window (`date` defaults to today in Vienna) |
 
 Recommendation errors: `404 Appliance not found`, `409 Prices not yet available for <date>`, `400` for invalid input (including a duration longer than the allowed window).
+
+## Deploy to Vercel
+
+One Vercel project serves both parts: the Angular build as static files, and the whole Nest API as one function (`api/index.js`, which loads the compiled `services/energy-prices/dist/serverless.js`). `vercel.json` rewrites every `/api/*` request to that function and every other path to `index.html`, so deep links like `/appliances` work after a refresh.
+
+1. Create a Vercel project from this repository and set the root directory to `energy-tarrif`.
+2. Add **Neon** Postgres from the Vercel Marketplace (pick an EU region). Map its pooled URL to `DATABASE_URL` and its direct (non-pooled) URL to `DIRECT_DATABASE_URL`. Migrations use the direct URL.
+3. Set the environment variables:
+
+   | Variable | Value |
+   | --- | --- |
+   | `JWT_SECRET` | `openssl rand -hex 32` (production refuses the default and anything under 32 chars) |
+   | `JWT_EXPIRES_IN` | e.g. `1d` |
+   | `SMARTENERGY_URL` | `https://apis.smartenergy.at/market/v1/price` |
+   | `CRON_SECRET` | `openssl rand -hex 32` |
+   | `INGEST_ON_START` | `false` |
+   | `LAZY_INGEST` | `true` |
+   | `DEMO_PASSWORD` | optional |
+
+4. Deploy. The build (`npm run vercel-build`) migrates and seeds the database, then builds the API and the app.
+
+**Price ingestion on Vercel.** In-process cron is off when `VERCEL` is set. Vercel Cron calls `GET /api/ingestion/cron` with `Authorization: Bearer $CRON_SECRET` (401 on a wrong secret, 503 if `CRON_SECRET` is unset). Cron schedules are in UTC: `30 16 * * *` is 17:30 in winter (CET) and 18:30 in summer (CEST), and `0 20 * * *` is 21:00 / 22:00. Both times land after day-ahead publication in either season. On plans that allow only one daily cron, lazy ingestion fills the gap: from 17:30 Vienna, a request for today's prices or a recommendation fetches tomorrow's prices if they are missing, at most once per 15 minutes (failed runs count too).
 
 ## Design notes
 

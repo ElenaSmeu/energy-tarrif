@@ -18,4 +18,9 @@ describe('serverless handler (e2e)', () => {
   it('serves the API through the request handler', async () => {
     await request(handler).get('/api/health').expect(200);
   });
+
+  it('returns the API JSON 404 for unknown /api paths', async () => {
+    const res = await request(handler).get('/api/nope').expect(404);
+    expect(res.headers['content-type']).toMatch(/json/);
+  });
 });
