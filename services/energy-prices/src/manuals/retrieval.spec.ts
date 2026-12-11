@@ -51,7 +51,9 @@ describe('topByCosine', () => {
 
 describe('toOrTsQuery', () => {
   it('ORs unique words and drops tsquery operators', () => {
-    expect(toOrTsQuery("Eco & !Energie | eco (0,85) kWh'")).toBe('eco | energie | 0 | 85 | kwh');
+    expect(toOrTsQuery("Eco & !Energie | eco (0,85) kWh'")).toBe(
+      'eco | energie | 0 | 85 | kwh',
+    );
     expect(toOrTsQuery('!!')).toBe('');
   });
 });

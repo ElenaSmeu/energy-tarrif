@@ -12,7 +12,11 @@ import { CanImportGuard } from './ai-access.guard.js';
 import { FeaturesController } from './features.controller.js';
 import { ManualImportService } from './manual-import.service.js';
 import { ManualsController } from './manuals.controller.js';
+import { ProgramsController } from './programs.controller.js';
+import { ProgramsService } from './programs.service.js';
 import { RetrievalService } from './retrieval.js';
+import { IngestionModule } from '../ingestion/ingestion.module.js';
+import { PricesModule } from '../prices/prices.module.js';
 import { EMBEDDER, FILE_STORE, LLM_CLIENT, type FileStore } from './ports.js';
 import { DEFAULT_VOYAGE_MODEL, VoyageEmbedder } from './voyage.embedder.js';
 
@@ -24,6 +28,8 @@ export const FILE_TOKEN_TTL = '10m';
 
 @Module({
   imports: [
+    PricesModule,
+    IngestionModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -31,12 +37,13 @@ export const FILE_TOKEN_TTL = '10m';
       }),
     }),
   ],
-  controllers: [FeaturesController, ManualsController],
+  controllers: [FeaturesController, ManualsController, ProgramsController],
   providers: [
     AiAccessService,
     CanImportGuard,
     RetrievalService,
     ManualImportService,
+    ProgramsService,
     {
       provide: FILE_STORE,
       inject: [ConfigService, JwtService],

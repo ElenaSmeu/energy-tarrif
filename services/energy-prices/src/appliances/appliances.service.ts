@@ -125,6 +125,7 @@ export class AppliancesService {
         powerKw: dto.powerKw,
         earliestStart: dto.earliestStart,
         latestEnd: dto.latestEnd,
+        cyclesPerWeek: dto.cyclesPerWeek,
       },
       include: WITH_DOC_COUNT,
     });

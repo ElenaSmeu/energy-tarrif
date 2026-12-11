@@ -47,4 +47,13 @@ export class UpdateApplianceDto {
   @ValidateIf(present)
   @Matches(TIME_RE, { message: 'latestEnd must be a time in HH:mm format' })
   latestEnd?: string;
+
+  @ApiPropertyOptional({
+    description: 'Runs per week, for the monthly cost estimate',
+  })
+  @ValidateIf(present)
+  @IsInt()
+  @Min(1)
+  @Max(21)
+  cyclesPerWeek?: number;
 }
