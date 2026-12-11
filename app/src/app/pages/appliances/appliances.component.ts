@@ -18,6 +18,7 @@ import { catchError, forkJoin, of } from 'rxjs';
 import { formatTime, viennaDateKey, viennaDayStart } from '../../core/vienna-time';
 import { PriceChartComponent } from '../../shared/price-chart/price-chart.component';
 import { ApplianceDialogComponent } from './appliance-dialog.component';
+import { ManualChatComponent, ManualChatData } from './manual-chat.component';
 import { ManualImportDialogComponent, ManualImportDialogData } from './manual-import-dialog.component';
 import { ProgramsTableComponent } from './programs-table.component';
 
@@ -113,6 +114,9 @@ function recError(e: unknown): string {
         </mat-card-content>
         <mat-card-actions>
           <button mat-button type="button" (click)="openDialog(a)">Edit</button>
+          @if (features()?.aiAllowed && a.hasManual) {
+            <button mat-button type="button" (click)="openChat(a)" data-test="ask">Ask the manual</button>
+          }
           @if (features()?.aiAllowed) {
             <button mat-button type="button" (click)="openImport(a)" data-test="attach">
               {{ a.hasManual ? 'Replace manual' : 'Attach manual' }}
@@ -248,6 +252,15 @@ export class AppliancesComponent {
         this.notes.set(result.notes);
         this.loadAppliances();
       });
+  }
+
+  openChat(a: ApplianceDto): void {
+    this.dialog.open<ManualChatComponent, ManualChatData>(ManualChatComponent, {
+      data: { appliance: a, documentId: this.manual()[a.id]?.documentId ?? null },
+      width: 'min(640px, 100vw)',
+      maxWidth: '100vw',
+      autoFocus: 'input',
+    });
   }
 
   openDialog(existing?: ApplianceDto): void {

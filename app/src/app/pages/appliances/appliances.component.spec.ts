@@ -123,4 +123,21 @@ describe('AppliancesComponent', () => {
     expect(api.programs).toHaveBeenCalledWith('p1');
     expect(f.nativeElement.querySelector('app-programs-table')).toBeTruthy();
   });
+
+  it('shows "Ask the manual" only on cards with a manual when AI is allowed', () => {
+    api.features.mockReturnValue(of({ ai: true, aiAllowed: true, uploadMode: 'local' }));
+    api.appliances.mockReturnValue(of([appliance, { ...appliance, id: 'p2', hasManual: true }]));
+    api.recommendation.mockReturnValue(of(undefined));
+    const f = TestBed.createComponent(AppliancesComponent);
+    f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('[data-test="ask"]').length).toBe(1);
+  });
+
+  it('hides "Ask the manual" when AI is not allowed', () => {
+    api.appliances.mockReturnValue(of([{ ...appliance, hasManual: true }]));
+    api.recommendation.mockReturnValue(of(undefined));
+    const f = TestBed.createComponent(AppliancesComponent);
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-test="ask"]')).toBeNull();
+  });
 });
