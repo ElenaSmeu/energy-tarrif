@@ -41,6 +41,9 @@ export interface ApplianceDto {
   powerKw: number;
   earliestStart: string; // 'HH:mm'
   latestEnd: string; // 'HH:mm'
+  selectedProgramId: string | null;
+  cyclesPerWeek: number;
+  hasManual: boolean;
 }
 export interface RecommendationDto {
   startsAt: string;
@@ -55,4 +58,50 @@ export interface IngestionRunDto {
   status: 'RUNNING' | 'SUCCESS' | 'FAILED';
   rowsUpserted: number;
   error: string | null;
+}
+export interface FeaturesDto {
+  ai: boolean;
+  aiAllowed: boolean;
+  uploadMode: 'blob' | 'local';
+}
+export interface ManualDocumentDto {
+  id: string;
+  filename: string;
+  pageCount: number;
+  status: 'PROCESSING' | 'READY' | 'FAILED';
+  error: string | null;
+  createdAt: string;
+}
+export interface ApplianceProgramDto {
+  id: string;
+  name: string;
+  energyKwh: number | null;
+  durationMin: number | null;
+  sourcePages: number[];
+  quote: string;
+  origin: 'EXTRACTED' | 'USER';
+  complete: boolean;
+}
+export interface ProgramCostDto {
+  programId: string;
+  nowCt: number | null;
+  cheapest: RecommendationDto | null;
+  monthlyCt: number | null;
+  basisDays: number;
+}
+export interface ManualImportResultDto {
+  appliance: ApplianceDto;
+  document: ManualDocumentDto;
+  programs: ApplianceProgramDto[];
+  standbyW: number | null;
+  notes: string[];
+}
+export interface ChatMessageDto {
+  role: 'user' | 'assistant';
+  content: string;
+}
+export interface ChatCitationDto {
+  page: number;
+  documentId: string;
+  text: string;
 }

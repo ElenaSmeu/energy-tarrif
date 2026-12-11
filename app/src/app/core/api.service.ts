@@ -10,7 +10,10 @@ import type {
 } from '@energy/shared-types';
 
 export type AlertInput = Pick<AlertDto, 'name' | 'direction' | 'thresholdCt'> & { active?: boolean };
-export type ApplianceInput = Omit<ApplianceDto, 'id'>;
+export type ApplianceInput = Omit<
+  ApplianceDto,
+  'id' | 'selectedProgramId' | 'cyclesPerWeek' | 'hasManual'
+>;
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {

@@ -26,15 +26,24 @@ interface ApplianceRow {
   powerKw: { toNumber(): number };
   earliestStart: string;
   latestEnd: string;
+  selectedProgramId: string | null;
+  cyclesPerWeek: number;
+  _count?: { documents: number };
 }
 
-const toDto = (a: ApplianceRow): ApplianceDto => ({
+/** Include for appliance queries so `toDto` can report `hasManual`. */
+export const WITH_DOC_COUNT = { _count: { select: { documents: true } } };
+
+export const toDto = (a: ApplianceRow): ApplianceDto => ({
   id: a.id,
   name: a.name,
   durationMin: a.durationMin,
   powerKw: a.powerKw.toNumber(),
   earliestStart: a.earliestStart,
   latestEnd: a.latestEnd,
+  selectedProgramId: a.selectedProgramId,
+  cyclesPerWeek: a.cyclesPerWeek,
+  hasManual: (a._count?.documents ?? 0) > 0,
 });
 
 function assertFits(d: number, s: string, e: string): void {
@@ -58,6 +67,7 @@ export class AppliancesService {
     const rows = await this.prisma.appliance.findMany({
       where: { userId },
       orderBy: { createdAt: 'asc' },
+      include: WITH_DOC_COUNT,
     });
     return rows.map(toDto);
   }
@@ -65,6 +75,7 @@ export class AppliancesService {
   private async find(userId: string, id: string): Promise<ApplianceRow> {
     const row = await this.prisma.appliance.findFirst({
       where: { id, userId },
+      include: WITH_DOC_COUNT,
     });
     if (!row) throw new NotFoundException('Appliance not found');
     return row;
@@ -85,6 +96,7 @@ export class AppliancesService {
         earliestStart: dto.earliestStart,
         latestEnd: dto.latestEnd,
       },
+      include: WITH_DOC_COUNT,
     });
     return toDto(row);
   }
@@ -109,6 +121,7 @@ export class AppliancesService {
         earliestStart: dto.earliestStart,
         latestEnd: dto.latestEnd,
       },
+      include: WITH_DOC_COUNT,
     });
     return toDto(row);
   }
