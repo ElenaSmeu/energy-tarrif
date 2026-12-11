@@ -47,7 +47,8 @@
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "unpdf": "^3.0.0"
+    "unpdf": "^3.0.0",
+    "voyageai": "^0.6.1"
   },
   "devDependencies": {
     "@energy/shared-types": "^0.0.1",
