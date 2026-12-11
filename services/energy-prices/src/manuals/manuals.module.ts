@@ -8,7 +8,11 @@ import { AnthropicLlmClient } from './anthropic.llm.js';
 import { AiAccessService } from './ai-access.service.js';
 import { BlobFileStore } from './file-store.blob.js';
 import { LocalFileStore } from './file-store.local.js';
+import { CanImportGuard } from './ai-access.guard.js';
 import { FeaturesController } from './features.controller.js';
+import { ManualImportService } from './manual-import.service.js';
+import { ManualsController } from './manuals.controller.js';
+import { RetrievalService } from './retrieval.js';
 import { EMBEDDER, FILE_STORE, LLM_CLIENT, type FileStore } from './ports.js';
 import { DEFAULT_VOYAGE_MODEL, VoyageEmbedder } from './voyage.embedder.js';
 
@@ -27,9 +31,12 @@ export const FILE_TOKEN_TTL = '10m';
       }),
     }),
   ],
-  controllers: [FeaturesController],
+  controllers: [FeaturesController, ManualsController],
   providers: [
     AiAccessService,
+    CanImportGuard,
+    RetrievalService,
+    ManualImportService,
     {
       provide: FILE_STORE,
       inject: [ConfigService, JwtService],
@@ -68,6 +75,12 @@ export const FILE_TOKEN_TTL = '10m';
         ),
     },
   ],
-  exports: [AiAccessService, FILE_STORE, EMBEDDER, LLM_CLIENT],
+  exports: [
+    AiAccessService,
+    RetrievalService,
+    FILE_STORE,
+    EMBEDDER,
+    LLM_CLIENT,
+  ],
 })
 export class ManualsModule {}

@@ -3,11 +3,13 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { ApplianceDto, RecommendationDto } from '@energy/shared-types';
 import { DateTime } from 'luxon';
 import { CLOCK, type Clock } from '../common/clock.js';
+import { FILE_STORE, type FileStore } from '../manuals/ports.js';
 import { FreshnessService } from '../ingestion/freshness.service.js';
 import { PricesService } from '../prices/prices.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -61,7 +63,10 @@ export class AppliancesService {
     private readonly prices: PricesService,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly freshness: FreshnessService,
+    @Inject(FILE_STORE) private readonly files: FileStore,
   ) {}
+
+  private readonly logger = new Logger(AppliancesService.name);
 
   async list(userId: string): Promise<ApplianceDto[]> {
     const rows = await this.prisma.appliance.findMany({
@@ -127,10 +132,20 @@ export class AppliancesService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
+    const docs = await this.prisma.manualDocument.findMany({
+      where: { applianceId: id, appliance: { userId } },
+      select: { fileKey: true },
+    });
     const { count } = await this.prisma.appliance.deleteMany({
       where: { id, userId },
     });
     if (count === 0) throw new NotFoundException('Appliance not found');
+    // Best effort: a failed file delete must not fail the request.
+    for (const d of docs) {
+      await this.files.delete(d.fileKey).catch((err: unknown) => {
+        this.logger.warn(`Could not delete manual file: ${String(err)}`);
+      });
+    }
   }
 
   async recommend(
